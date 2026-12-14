@@ -115,6 +115,11 @@
   }
 
   // ---------- forecast
+  function haircutLabel(rows) {
+    const hs = [...new Set(rows.map(r => r[4]).filter(h => h < 1.0))];
+    return hs.length === 1 ? `Brand ${Math.round((1 - hs[0]) * 100)}% non-incremental` : "Brand haircut";
+  }
+
   function forecast(plan) {
     const rows = [];
     for (const platform of ["meta", "google"]) {
@@ -133,7 +138,7 @@
       }
       return { spend, trials, cpa: spend / trials };
     };
-    const out = { rows, base: run(), stress_brand: run(1.0, true), stress_cpa10: run(1.10), pre_break: null };
+    const out = { rows, base: run(), stress_brand: run(1.0, true), stress_cpa10: run(1.10), pre_break: null, haircut_label: haircutLabel(rows) };
     const bc = plan.account.baseline_cpa;
     if (bc) {
       const spend = sum(rows.map(r => r[2]));
@@ -260,7 +265,7 @@
       L.push(`| ${platform} | ${name}${note} | ${num(b)} | ${daily} | ${cpa} | ${Math.round(b / cpa)} |`);
     }
     L.push("", `**Base case:** $${num(Math.round(f.base.spend))} -> ${Math.round(f.base.trials)} trials -> **$${Math.round(f.base.cpa)} blended CPA**`,
-      `**Brand 50% non-incremental:** ${Math.round(f.stress_brand.trials)} trials -> $${Math.round(f.stress_brand.cpa)} CPA`,
+      `**${f.haircut_label}:** ${Math.round(f.stress_brand.trials)} trials -> $${Math.round(f.stress_brand.cpa)} CPA`,
       `**Every CPA +10%:** ${Math.round(f.stress_cpa10.trials)} trials -> $${Math.round(f.stress_cpa10.cpa)} CPA`);
     if (f.pre_break) {
       L.push("", `**Best case (pre-break CPAs, Meta $${acct.baseline_cpa.meta} / Google $${acct.baseline_cpa.google}):** ` +

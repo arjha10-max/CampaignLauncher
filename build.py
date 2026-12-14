@@ -146,6 +146,12 @@ def validate(plan):
 
 
 # ---------------------------------------------------------------- forecast
+def haircut_label(rows):
+    """Name the brand stress test from the plan's own incrementality assumption (e.g. 0.5 -> 'Brand 50% non-incremental')."""
+    hs = sorted({r[4] for r in rows if r[4] < 1.0})
+    return f"Brand {round((1 - hs[0]) * 100)}% non-incremental" if len(hs) == 1 else "Brand haircut"
+
+
 def forecast(plan):
     """Trials = budget / assumed CPA. Scenarios: base, brand-haircut, all CPAs +10%."""
     rows = []
@@ -170,6 +176,7 @@ def forecast(plan):
         "stress_brand": run(haircut=True),
         "stress_cpa10": run(cpa_mult=1.10),
         "pre_break": None,
+        "haircut_label": haircut_label(rows),
     }
     # Optional best-case view: every campaign at its platform's pre-break (clean-window) CPA
     base_cpa = plan["account"].get("baseline_cpa")
@@ -295,7 +302,7 @@ def write_summary(path, plan, errors, warnings, f):
         note = "" if live else " (gated, paused)"
         L.append(f"| {platform} | {name}{note} | {b:,} | {daily} | {cpa} | {b / cpa:.0f} |")
     L += ["", f"**Base case:** ${f['base']['spend']:,.0f} -> {f['base']['trials']:.0f} trials -> **${f['base']['cpa']:.0f} blended CPA**",
-          f"**Brand 50% non-incremental:** {f['stress_brand']['trials']:.0f} trials -> ${f['stress_brand']['cpa']:.0f} CPA",
+          f"**{f['haircut_label']}:** {f['stress_brand']['trials']:.0f} trials -> ${f['stress_brand']['cpa']:.0f} CPA",
           f"**Every CPA +10%:** {f['stress_cpa10']['trials']:.0f} trials -> ${f['stress_cpa10']['cpa']:.0f} CPA"]
     if f.get("pre_break"):
         L += ["", f"**Best case (pre-break CPAs, Meta ${acct['baseline_cpa']['meta']} / Google ${acct['baseline_cpa']['google']}):** "

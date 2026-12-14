@@ -1,0 +1,63 @@
+# Test scenarios for the Campaign Launcher. One entry per plan in the front-end dropdown.
+# `errors` / `warnings` are the counts the agent must produce; tests/test_scenarios.py enforces them.
+# `file` is relative to plans/. Every scenario except the approved plan is the clean launch plan with one change.
+- file: 2026-12_rebuild.yaml
+  group: Approved plan
+  label: Approved December plan · 8 warnings
+  note: The plan that was approved. Builds, with 8 warnings; flagged items are built PAUSED.
+  errors: 0
+  warnings: 8
+- file: scenarios/02_clean_launch.yaml
+  group: Success
+  label: Clean launch · 0 warnings
+  note: Everything supplied and verified. 0 errors, 0 warnings, nothing paused.
+  errors: 0
+  warnings: 0
+- file: scenarios/03_missing_creative.yaml
+  group: Builds with warnings
+  label: Missing creative · 3 ads paused
+  note: Three new ads have no creative yet. The plan builds and those ads are PAUSED.
+  errors: 0
+  warnings: 3
+- file: scenarios/04_unfilled_placeholders.yaml
+  group: Builds with warnings
+  label: Unfilled placeholders · 2 ad groups paused
+  note: Brand and competitor names were never filled in. Ad groups that use them are PAUSED.
+  errors: 0
+  warnings: 2
+- file: scenarios/05_unverified_uk_gate.yaml
+  group: Builds with warnings
+  label: Unverified UK gate · UK paused at $0
+  note: UK tracking checks have not passed, so UK is PAUSED at $0 until they do.
+  errors: 0
+  warnings: 1
+- file: scenarios/06_weak_brand_stress_test.yaml
+  group: Builds with warnings
+  label: Weak brand stress test · CPA breaks $280
+  note: The forecast is fine, but if only half of brand trials are incremental the blended CPA breaks the $280 ceiling.
+  errors: 0
+  warnings: 1
+- file: scenarios/07_over_the_cap.yaml
+  group: Blocked
+  label: Over the spend cap · 2 errors
+  note: Meta is over its split and the total is over the $120K cap. Build blocked, no launch files.
+  errors: 2
+  warnings: 0
+- file: scenarios/08_shared_budget.yaml
+  group: Blocked
+  label: Shared budget · 1 error
+  note: A campaign is on a shared budget, which starved other campaigns last time. Build blocked.
+  errors: 1
+  warnings: 0
+- file: scenarios/09_headline_too_long.yaml
+  group: Blocked
+  label: Headline too long · 1 error
+  note: A Google headline is over the 30-character limit. Build blocked.
+  errors: 1
+  warnings: 0
+- file: scenarios/10_forecast_outside_target.yaml
+  group: Blocked
+  label: Forecast outside target · 1 error
+  note: Blended CPA of $332 misses the $250-$280 target. Build blocked.
+  errors: 1
+  warnings: 1
