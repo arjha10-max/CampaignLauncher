@@ -276,6 +276,7 @@
     if (errors.length) L.push(...errors.map(e => `- ERROR: ${e}`));
     else L.push("- No errors.");
     L.push(...warnings.map(w => `- WARN: ${w}`));
+    L.push(...guidanceLines(explain(errors, warnings)));
     L.push("", "## Manual steps (cannot be bulk-uploaded)", "",
       "1. Fix and verify Meta Pixel + Conversions API on the signup flow *before* enabling anything (dedupe on event_id).",
       "2. Build PMax asset groups, brand exclusions and audience signals in the Google Ads UI.",
@@ -283,6 +284,35 @@
       "4. Replace `landing_url`, `pixel_id` and `variables` in the plan; supply creative for ads marked PAUSED.",
       "5. In Editor and Ads Manager use *Check changes / preview* before posting. Nothing here pushes live.");
     return L.join("\n") + "\n";
+  }
+
+  // ---------- guidance: what each warning or error means and what to do (data in guidance.js)
+  function explain(errors, warnings) {
+    const G = root.GUIDANCE, groups = [], seen = {};
+    for (const [sev, msgs] of [["error", errors], ["warning", warnings]]) {
+      for (const m of msgs) {
+        const g = G.findings.find(x => x.severity === sev && new RegExp(x.match).test(m)) || G.fallback[sev];
+        if (!seen[g.id]) { seen[g.id] = { g, severity: sev, items: [] }; groups.push(seen[g.id]); }
+        seen[g.id].items.push(m);
+      }
+    }
+    return groups;
+  }
+
+  function guidanceLines(groups) {
+    if (!groups.length) return [];
+    const L = ["", "## What to do next"];
+    for (const x of groups) {
+      const g = x.g, n = x.items.length;
+      L.push("", `### ${g.title} (${n} ${x.severity}${n === 1 ? "" : "s"})`, "",
+        `- **Effect on this launch:** ${g.effect}`,
+        `- **What it means:** ${g.meaning}`,
+        "- **Affected:**", ...x.items.map(m => `  - ${m}`),
+        "- **Likely causes:**", ...g.causes.map(c => `  - ${c}`),
+        "- **Next steps:**", ...g.steps.map((s, i) => `  ${i + 1}. ${s}`),
+        `- **Who to contact:** ${g.contact}`);
+    }
+    return L;
   }
 
   // ---------- main entry: returns every step so the UI can show them
@@ -306,7 +336,7 @@
     steps.push({ name: "Forecast", status: "ok", detail: `$${Math.round(f.base.cpa)} blended CPA on ${Math.round(f.base.trials)} trials, $${num(Math.round(f.base.spend))} spend` });
 
     const summary = summaryMarkdown(plan, errors, warnings, f);
-    const result = { plan, errors, warnings, forecast: f, summary, files: {} };
+    const result = { plan, errors, warnings, guidance: explain(errors, warnings), forecast: f, summary, files: {} };
     if (errors.length) {
       steps.push({ name: "Write files", status: "error", detail: "Blocked: no CSVs written. Summary still generated." });
       return Object.assign(result, { ok: false, steps });
@@ -321,7 +351,7 @@
     return Object.assign(result, { ok: true, steps });
   }
 
-  const api = { runBuild, validate, forecast, googleRows, metaRows, toCsv, summaryMarkdown, GOOGLE_COLS, META_COLS };
+  const api = { runBuild, validate, explain, forecast, googleRows, metaRows, toCsv, summaryMarkdown, GOOGLE_COLS, META_COLS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.CampaignCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -17,6 +17,7 @@ from pathlib import Path
 import yaml
 
 PLATFORM_TAG = {"meta": "META", "google": "GOOG"}
+GUIDANCE = yaml.safe_load((Path(__file__).resolve().parent / "guidance" / "findings.yaml").read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------- helpers
@@ -143,6 +144,37 @@ def validate(plan):
     if f["stress_brand"]["cpa"] > acct["cpa_target"]["high"]:
         warnings.append(f"Brand-haircut scenario CPA ${f['stress_brand']['cpa']:.0f} breaks the ${acct['cpa_target']['high']} ceiling")
     return errors, warnings
+
+
+# ---------------------------------------------------------------- guidance
+def explain(errors, warnings):
+    """Group findings by guidance entry (errors first): [{'g': entry, 'severity': ..., 'items': [messages]}]."""
+    groups, seen = [], {}
+    for sev, msgs in (("error", errors), ("warning", warnings)):
+        for m in msgs:
+            g = next((x for x in GUIDANCE["findings"] if x["severity"] == sev and re.search(x["match"], m)), GUIDANCE["fallback"][sev])
+            if g["id"] not in seen:
+                seen[g["id"]] = {"g": g, "severity": sev, "items": []}
+                groups.append(seen[g["id"]])
+            seen[g["id"]]["items"].append(m)
+    return groups
+
+
+def guidance_lines(groups):
+    """Markdown for the 'What to do next' section of the launch summary."""
+    if not groups:
+        return []
+    L = ["", "## What to do next"]
+    for x in groups:
+        g, n = x["g"], len(x["items"])
+        L += ["", f"### {g['title']} ({n} {x['severity']}{'' if n == 1 else 's'})", "",
+              f"- **Effect on this launch:** {g['effect']}",
+              f"- **What it means:** {g['meaning']}",
+              "- **Affected:**"] + [f"  - {m}" for m in x["items"]] + \
+             ["- **Likely causes:**"] + [f"  - {c}" for c in g["causes"]] + \
+             ["- **Next steps:**"] + [f"  {i}. {s}" for i, s in enumerate(g["steps"], 1)] + \
+             [f"- **Who to contact:** {g['contact']}"]
+    return L
 
 
 # ---------------------------------------------------------------- forecast
@@ -312,6 +344,7 @@ def write_summary(path, plan, errors, warnings, f):
           "## Validation", ""]
     L += [f"- ERROR: {e}" for e in errors] or ["- No errors."]
     L += [f"- WARN: {w}" for w in warnings]
+    L += guidance_lines(explain(errors, warnings))
     L += ["", "## Manual steps (cannot be bulk-uploaded)", "",
           "1. Fix and verify Meta Pixel + Conversions API on the signup flow *before* enabling anything (dedupe on event_id).",
           "2. Build PMax asset groups, brand exclusions and audience signals in the Google Ads UI.",
@@ -334,8 +367,10 @@ def main(argv=None):
     for w in warnings: print("WARN ", w)
     if errors:
         for e in errors: print("ERROR", e)
-        print(f"\nBuild blocked: {len(errors)} error(s). See {out/'launch_summary.md'}")
+        print(f"\nBuild blocked: {len(errors)} error(s). Causes, next steps and who to contact: {out/'launch_summary.md'} > What to do next")
         return 1
+    if warnings:
+        print(f"\n{len(warnings)} warning(s). Causes, next steps and who to contact: {out/'launch_summary.md'} > What to do next")
     write_csv(out / "google_ads_editor.csv", GOOGLE_COLS, google_rows(plan))
     write_csv(out / "meta_bulk_import.csv", META_COLS, meta_rows(plan))
     print(f"\nOK: forecast ${f['base']['cpa']:.0f} blended CPA on {f['base']['trials']:.0f} trials. Files in {out}/")

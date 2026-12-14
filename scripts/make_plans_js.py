@@ -3,7 +3,7 @@
 
     python scripts/make_plans_js.py
 
-Writes docs/approved_plan.js and frontend/approved_plan.js (window.PLANS) and stamps a version on the script tags in both
+Writes approved_plan.js (window.PLANS) and guidance.js (window.GUIDANCE, from guidance/findings.yaml) into docs/ and frontend/, and stamps a version on the script tags in both
 index.html files. Run it after editing any plan, label, or core.js.
 """
 import hashlib, json, re
@@ -20,6 +20,11 @@ def bundle():
     return "window.PLANS = " + json.dumps(plans, indent=1, ensure_ascii=False) + ";\n"
 
 
+def guidance_js():
+    data = yaml.safe_load((ROOT / "guidance/findings.yaml").read_text(encoding="utf-8"))
+    return "window.GUIDANCE = " + json.dumps(data, indent=1, ensure_ascii=False) + ";\n"
+
+
 def stamp(html, folder_files):
     """Add ?v=<hash of the file> to each local script tag, so a changed file is never served from an old browser cache."""
     for name, content in folder_files.items():
@@ -29,7 +34,7 @@ def stamp(html, folder_files):
 
 
 def stamped_index(folder, plans_js):
-    files = {"approved_plan.js": plans_js, "core.js": (ROOT / folder / "core.js").read_text()}
+    files = {"approved_plan.js": plans_js, "guidance.js": guidance_js(), "core.js": (ROOT / folder / "core.js").read_text()}
     return stamp((ROOT / folder / "index.html").read_text(), files)
 
 
@@ -37,5 +42,6 @@ if __name__ == "__main__":
     js = bundle()
     for folder in ("docs", "frontend"):
         (ROOT / folder / "approved_plan.js").write_text(js)
+        (ROOT / folder / "guidance.js").write_text(guidance_js())
         (ROOT / folder / "index.html").write_text(stamped_index(folder, js))
-    print(f"wrote approved_plan.js and stamped script versions in docs/ and frontend/")
+    print("wrote approved_plan.js and guidance.js and stamped script versions in docs/ and frontend/")
