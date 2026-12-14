@@ -43,6 +43,6 @@ cautious (today's CPAs, no improvement) and best case (pre-break CPAs, Meta $245
 
 Browser app for choosing a plan, watching the build steps and downloading the output files. No login needed:
 
-https://arjha10-max.github.io/SearchAtlas_CampaignAssessment/
+https://arjha10-max.github.io/CampaignLauncher/
 
 Source is in `docs/` (served by GitHub Pages from `main` /docs). It runs the same checks and produces the same files as `build.py`.
