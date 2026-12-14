@@ -3,9 +3,10 @@
 
     python scripts/make_plans_js.py
 
-Writes docs/approved_plan.js and frontend/approved_plan.js (window.PLANS). Run it after editing any plan or label.
+Writes docs/approved_plan.js and frontend/approved_plan.js (window.PLANS) and stamps a version on the script tags in both
+index.html files. Run it after editing any plan, label, or core.js.
 """
-import json
+import hashlib, json, re
 from pathlib import Path
 import yaml
 
@@ -19,8 +20,22 @@ def bundle():
     return "window.PLANS = " + json.dumps(plans, indent=1, ensure_ascii=False) + ";\n"
 
 
+def stamp(html, folder_files):
+    """Add ?v=<hash of the file> to each local script tag, so a changed file is never served from an old browser cache."""
+    for name, content in folder_files.items():
+        v = hashlib.sha1(content.encode()).hexdigest()[:8]
+        html = re.sub(rf'src="{re.escape(name)}(\?v=[0-9a-f]+)?"', f'src="{name}?v={v}"', html)
+    return html
+
+
+def stamped_index(folder, plans_js):
+    files = {"approved_plan.js": plans_js, "core.js": (ROOT / folder / "core.js").read_text()}
+    return stamp((ROOT / folder / "index.html").read_text(), files)
+
+
 if __name__ == "__main__":
     js = bundle()
     for folder in ("docs", "frontend"):
         (ROOT / folder / "approved_plan.js").write_text(js)
-    print(f"wrote {js.count(chr(10))} lines to docs/ and frontend/ approved_plan.js")
+        (ROOT / folder / "index.html").write_text(stamped_index(folder, js))
+    print(f"wrote approved_plan.js and stamped script versions in docs/ and frontend/")
