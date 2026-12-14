@@ -138,8 +138,8 @@
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
-<script src="approved_plan.js"></script>
-<script src="core.js"></script>
+<script src="approved_plan.js?v=31f22141"></script>
+<script src="core.js?v=346e440a"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id);
@@ -152,7 +152,8 @@
   const sel = $("planSelect");
   let opts = "", grp = null;
   plans.forEach((p, i) => {
-    if (p.group !== grp) { if (grp !== null) opts += "</optgroup>"; opts += `<optgroup label="${esc(p.group)}">`; grp = p.group; }
+    const g = p.group || "Plans";
+    if (g !== grp) { if (grp !== null) opts += "</optgroup>"; opts += `<optgroup label="${esc(g)}">`; grp = g; }
     opts += `<option value="${i}">${esc(p.label)}</option>`;
   });
   if (grp !== null) opts += "</optgroup>";
