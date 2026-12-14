@@ -91,6 +91,7 @@
       <h2>1. Choose plan</h2>
       <label class="field" for="planSelect">Plan</label>
       <select id="planSelect"></select>
+      <p class="hint" id="planNote"></p>
 
       <label class="field" for="file" style="margin-top:14px">Or upload a plan file (.yaml)</label>
       <input type="file" id="file" accept=".yaml,.yml,text/yaml">
@@ -149,20 +150,26 @@
 
   // Plan picker: every plan in plans/ is listed, plus a Custom option for uploads and paste.
   const sel = $("planSelect");
-  sel.innerHTML = plans.map((p, i) => `<option value="${i}">${esc(p.label)}</option>`).join("")
-    + `<option value="custom">Custom (upload or paste)</option>`;
+  let opts = "", grp = null;
+  plans.forEach((p, i) => {
+    if (p.group !== grp) { if (grp !== null) opts += "</optgroup>"; opts += `<optgroup label="${esc(p.group)}">`; grp = p.group; }
+    opts += `<option value="${i}">${esc(p.label)}</option>`;
+  });
+  if (grp !== null) opts += "</optgroup>";
+  sel.innerHTML = opts + `<option value="custom">Custom (upload or paste)</option>`;
   function loadSelected() {
     const v = sel.value;
-    if (v !== "custom") $("yaml").value = plans[Number(v)].yaml;
+    if (v !== "custom") { $("yaml").value = plans[Number(v)].yaml; $("planNote").textContent = plans[Number(v)].note || ""; }
+    else $("planNote").textContent = "Upload or paste your own plan.";
   }
   sel.onchange = loadSelected;
-  if (plans.length) loadSelected(); else sel.value = "custom";
+  if (plans.length) loadSelected(); else { sel.value = "custom"; loadSelected(); }
 
   $("file").onchange = async e => {
     const f = e.target.files[0];
     if (!f) return;
     $("yaml").value = await f.text();
-    sel.value = "custom";
+    sel.value = "custom"; $("planNote").textContent = "Upload or paste your own plan.";
   };
 
   function showBanner(kind, text) {
@@ -214,7 +221,7 @@
       html = `<div class="scroll"><table><thead><tr><th>Platform</th><th>Campaign</th><th>Monthly</th><th>Daily</th><th>Assumed CPA</th><th>Trials</th></tr></thead><tbody>${rows}</tbody></table></div>
         <ul class="list" style="margin-top:14px">
           <li><b>Base:</b> ${Math.round(f.base.trials)} trials at $${Math.round(f.base.cpa)} blended CPA</li>
-          <li><b>Brand 50% non-incremental:</b> $${Math.round(f.stress_brand.cpa)} CPA</li>
+          <li><b>${esc(f.haircut_label)}:</b> $${Math.round(f.stress_brand.cpa)} CPA</li>
           <li><b>Every CPA +10%:</b> $${Math.round(f.stress_cpa10.cpa)} CPA</li>
           ${f.pre_break ? `<li><b>Best case (pre-break CPAs):</b> $${Math.round(f.pre_break.cpa)} CPA</li>` : ""}
         </ul>`;

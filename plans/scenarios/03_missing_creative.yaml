@@ -1,0 +1,137 @@
+# SCENARIO: Missing creative
+# What it tests: Three new ads have no creative yet.
+# Expected: builds; those 3 ads are built PAUSED (3 warnings).
+# Based on the clean launch plan (02_clean_launch.yaml) with one change. Mock account, no real data.
+account:
+  name: "B2B SaaS (mock account)"
+  launch_month: "2026-12"          # drives naming
+  budget_days: 30                  # daily budget = monthly / 30, so it matches the approved $/day table
+  monthly_cap: 120000
+  # Fully allocated: $69,150 Meta + $50,850 Google = the $120,000 cap, so no unallocated-budget warnings.
+  platform_split: {meta: 69150, google: 50850}
+  cpa_target: {low: 250, high: 280}
+  baseline_cpa: {meta: 245, google: 258}   # pre-break (Aug 10 - Sep 14) CPAs on PostHog trials; best-case forecast only
+  landing_url: "https://example.com/start-trial"   # replace before launch
+  # PostHog reconciles on utm_source, so these MUST match its values.
+  utm_source: {meta: "facebook", google: "google"}
+
+variables: {brand_name: "Northwind", competitor_1: "RivalOne", competitor_2: "RivalTwo"}   # all filled, so no ad group is paused
+
+meta:
+  pixel_id: "1234567890"              # mock id
+  optimization_event: "Trial_Start"        # same event via Pixel + CAPI (deduped); verify BEFORE launch
+  campaigns:
+    - name: "Prospecting_A+_US_Scale"
+      objective: "OUTCOME_LEADS"
+      budget_mode: CBO
+      monthly_budget: 49500                 # $1,650/day (+39% vs $1,184)
+      assumed_cpa: 250                      # current CPA, no improvement assumed
+      role: "Scale lane: only proven ads live here. 64% of Meta trials at the lowest Meta CPA"
+      scale_rule: "Raise no more than ~20% per week"
+      adsets:
+        - name: "AdvPlus_Broad_US"
+          audience: "advantage_plus"
+          countries: ["US"]
+          age: [25, 65]
+          ads:
+            - {name: "UGC_Founder_v2",            creative_status: existing, primary: "Founders: stop babysitting SEO. Let agents run it.", headline: "Agentic SEO, on autopilot", cta: "SIGN_UP"}
+            - {name: "UGC_Agency_Owner",          creative_status: existing, primary: "Agency owners: scale client SEO without scaling headcount.", headline: "Ship SEO for every client", cta: "SIGN_UP"}
+            - {name: "Demo_Screen_Walkthrough",   creative_status: existing, primary: "See the agent stack work, end to end, in 60 seconds.", headline: "Watch it run. Then try it.", cta: "SIGN_UP"}
+            - {name: "Static_AgentStack_Benefits", creative_status: existing, primary: "One agent stack for research, content and fixes.", headline: "Start your free trial", cta: "SIGN_UP"}
+    - name: "Prospecting_Test_US_ABO"
+      objective: "OUTCOME_LEADS"
+      budget_mode: ABO                       # ABO: every concept gets an equal, clean read
+      monthly_budget: 9900                   # $330/day (-49%); replaces the Broad budget line (Broad CPA $328)
+      assumed_cpa: 328
+      role: "Creative test lane: one concept per ad set, graduate winners to Scale"
+      adsets:
+        - {name: "Test_Carousel_Case_Study",  audience: "broad", countries: ["US"], age: [25, 65], monthly_budget: 3300, ads: [{name: "Carousel_Case_Study", creative_status: existing, primary: "How teams cut SEO production time with agents.", headline: "See the case study", cta: "LEARN_MORE"}]}
+        - {name: "Test_Founder_NewHook",      audience: "broad", countries: ["US"], age: [25, 65], monthly_budget: 3300, ads: [{name: "UGC_Founder_v3_NewHook", creative_status: new_needed, primary: "Founders: your SEO backlog is not a to-do list. Let agents clear it.", headline: "Agentic SEO, on autopilot", cta: "SIGN_UP"}]}
+        - {name: "Test_Comparison_Static",    audience: "broad", countries: ["US"], age: [25, 65], monthly_budget: 3300, ads: [{name: "Static_Agents_vs_Manual", creative_status: new_needed, primary: "Agents vs. a manual SEO workflow: see the difference in one week.", headline: "Agents vs. manual SEO", cta: "SIGN_UP"}]}
+    - name: "Retargeting_US_14d"
+      objective: "OUTCOME_LEADS"
+      budget_mode: ABO
+      monthly_budget: 9750                   # $325/day (+1%); window cut from 30 to 14 days
+      assumed_cpa: 433                       # current CPA; the 14d window + second creative should improve it
+      role: "Kept at current spend. Judged by holdout lift, not platform CPA"
+      adsets:
+        - name: "Visitors_14d_ExclTrial"
+          audience: "custom: site visitors 14d, exclude trial starters + customers"
+          countries: ["US"]
+          age: [25, 65]
+          frequency_cap: "3 per 7 days"
+          ads:
+            - {name: "Retargeting_Testimonial",   creative_status: existing,   primary: "Teams like yours already run SEO on agents. Start free.", headline: "Finish your free trial setup", cta: "SIGN_UP"}
+            - {name: "Retargeting_Second_Creative", creative_status: new_needed, primary: "Your first SEO agent run takes minutes. Pick up where you left off.", headline: "Your free trial is waiting", cta: "SIGN_UP"}
+
+google:
+  conversion_action: "Trial_Start (imported from PostHog / enhanced conversions)"
+  campaigns:
+    - name: "Search_NonBrand_US"
+      type: SEARCH
+      monthly_budget: 33000                 # $1,100/day (+56% vs $704)
+      assumed_cpa: 310
+      bid_strategy: {type: "Target CPA", target_cpa: 310}   # near current CPA during the ramp, tighten later
+      locations: ["United States"]
+      status: ENABLED
+      negatives: ["free", "jobs", "career", "salary", "course", "tutorial", "internship", "template download"]
+      ad_groups:
+        - name: "Category_AgenticSEO"
+          keywords: [["agentic seo", exact], ["agentic seo", phrase], ["ai seo agent", phrase], ["ai seo software", phrase], ["ai seo platform", phrase]]
+          rsa:
+            headlines: ["Agentic SEO Platform", "AI SEO Agents That Ship", "Start Your Free Trial", "Automate SEO Workflows", "Research to Fix, Automated", "Built for Growth Teams"]
+            descriptions: ["One agent stack for SEO research, content and technical fixes. Try it free.", "Replace manual SEO busywork with agents. Start your free trial today."]
+        - name: "UseCase_SEOAutomation"
+          keywords: [["seo automation software", phrase], ["automate seo", phrase], ["seo workflow automation", phrase]]
+          rsa:
+            headlines: ["SEO Automation Software", "Automate SEO, End to End", "Start Your Free Trial", "Fewer Manual SEO Tasks", "Agent-Powered SEO Workflows", "See It Run in 60 Seconds"]
+            descriptions: ["Automate research, content and audits with an agent stack. Free trial.", "Stop stitching tools together. Run SEO workflows on agents. Try free."]
+        - name: "Alternatives_Competitor"
+          keywords: [["{{competitor_1}} alternative", phrase], ["{{competitor_2}} alternative", phrase]]
+          rsa:
+            headlines: ["A Smarter SEO Alternative", "Switch to Agent-Based SEO", "Start Your Free Trial", "Compare the Agent Stack", "Built for Growth Teams", "See Why Teams Switch"]
+            descriptions: ["Looking for an alternative? Run SEO on agents. Start your free trial.", "Compare features, then try the agent stack free. No long setup."]
+    - name: "Search_Brand_US"
+      type: SEARCH
+      monthly_budget: 9000                  # $300/day (-4%)
+      assumed_cpa: 154
+      incrementality_haircut: 0.85          # holdout test showed 85% of brand trials are incremental
+      bid_strategy: {type: "Target impression share", location: "ABSOLUTE_TOP_OF_PAGE", percent: 90, max_cpc: 3.0}
+      locations: ["United States"]
+      status: ENABLED
+      own_budget_reason: "Brand must never share a budget; shared budgets let non-brand starve it."
+      notes: ["Incrementality untested: run a holdout before any change to this budget"]
+      negatives: ["jobs", "careers", "login help"]
+      ad_groups:
+        - name: "Brand_Core"
+          keywords: [["{{brand_name}}", exact], ["{{brand_name}} pricing", phrase], ["{{brand_name}} trial", phrase]]
+          rsa:
+            headlines: ["{{brand_name}} Official Site", "Start Your Free Trial", "Agentic SEO Platform"]
+            descriptions: ["The official {{brand_name}} agent stack. Start your free trial today.", "Plans, pricing and a free trial, straight from the source."]
+    - name: "PMax_US"
+      type: PERFORMANCE_MAX
+      monthly_budget: 7950                  # $265/day (-52%); highest US Google CPA, no channel visibility
+      assumed_cpa: 338
+      bid_strategy: {type: "Target CPA", target_cpa: 300}   # below the $338 current CPA on purpose: pulls CPA down
+      locations: ["United States"]
+      status: ENABLED
+      notes: ["Account-level brand exclusions ON; channel exclusions after Insights review", "Asset groups and image/video assets are built in the UI (not bulk-uploadable)"]
+      ad_groups: []
+    - name: "Search_NonBrand_UK"
+      type: SEARCH
+      monthly_budget: 900                   # $30/day verified re-test; scale toward $100/day only after a clean read
+      assumed_cpa: 300
+      bid_strategy: {type: "Target CPA", target_cpa: 300}
+      locations: ["United Kingdom"]
+      status: ENABLED                       # forced to PAUSED while budget is $0 / gate unverified
+      gate:
+        tracking_verified: true             # all 3 checks passed, so the campaign can run
+        relaunch_budget_per_day: 100        # planned restart level once verified (same structure as US Non-Brand)
+        checks: ["UK test signup visible in PostHog with utm_source=google", "Google conversion fires from a UK IP", "UK pricing/currency on landing page"]
+      negatives: ["free", "jobs", "course"]
+      ad_groups:
+        - name: "Category_AgenticSEO_UK"
+          keywords: [["agentic seo", exact], ["ai seo platform", phrase]]
+          rsa:
+            headlines: ["Agentic SEO Platform", "AI SEO Agents That Ship", "Start Your Free Trial"]
+            descriptions: ["One agent stack for SEO research, content and fixes. Try it free.", "Replace manual SEO busywork with agents. Start your free trial."]
