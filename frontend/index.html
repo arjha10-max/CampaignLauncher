@@ -65,6 +65,19 @@
   .list { margin:0; padding-left:18px; }
   .list li { margin:6px 0; }
   .li-err { color:var(--err); } .li-warn { color:var(--warn); }
+  .finding { border:1px solid var(--line); border-radius:10px; margin:0 0 10px; background:rgba(255,255,255,.02); }
+  .finding > summary { cursor:pointer; padding:12px 14px; list-style:none; display:flex; gap:10px; align-items:flex-start; }
+  .finding > summary::-webkit-details-marker { display:none; }
+  .finding > summary::after { content:"Show details"; margin-left:auto; flex:none; color:var(--muted); font-size:12px; padding-top:2px; }
+  .finding[open] > summary::after { content:"Hide details"; }
+  .finding.sev-error { border-color:rgba(248,113,113,.4); } .finding.sev-warning { border-color:rgba(251,191,36,.35); }
+  .badge { flex:none; font-size:11px; font-weight:800; letter-spacing:.05em; padding:3px 8px; border-radius:6px; text-transform:uppercase; }
+  .sev-error .badge { background:rgba(248,113,113,.15); color:var(--err); } .sev-warning .badge { background:rgba(251,191,36,.15); color:var(--warn); }
+  .f-title { font-weight:700; } .f-effect { color:var(--muted); font-size:13px; margin-top:2px; }
+  .f-body { padding:2px 14px 14px; font-size:13.5px; }
+  .f-body h5 { margin:14px 0 4px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .f-body p, .f-body ul, .f-body ol { margin:0; } .f-body ul, .f-body ol { padding-left:18px; } .f-body li { margin:3px 0; }
+  .f-contact { margin-top:14px; padding:10px 12px; border-radius:8px; background:rgba(139,92,246,.12); }
   .scroll { overflow:auto; max-height:460px; border:1px solid var(--line); border-radius:10px; }
   table { border-collapse:collapse; font-size:12px; white-space:nowrap; }
   th, td { border-bottom:1px solid var(--line); padding:7px 10px; text-align:left; max-width:340px; overflow:hidden; text-overflow:ellipsis; }
@@ -139,7 +152,8 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
 <script src="approved_plan.js?v=31f22141"></script>
-<script src="core.js?v=346e440a"></script>
+<script src="guidance.js?v=7c9dbc7e"></script>
+<script src="core.js?v=be8861f1"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id);
@@ -210,11 +224,21 @@
     if (!r || !r.ok && !r.forecast) { $("panel").innerHTML = ""; return; }
     let html = "";
     if (activeTab === "validation") {
-      const items = [
-        ...r.errors.map(e => `<li class="li-err">ERROR: ${esc(e)}</li>`),
-        ...r.warnings.map(w => `<li class="li-warn">WARN: ${esc(w)}</li>`),
-      ];
-      html = items.length ? `<ul class="list">${items.join("")}</ul>` : `<p>No errors or warnings.</p>`;
+      const li = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+      const cards = (r.guidance || []).map((x, i) => {
+        const g = x.g, n = x.items.length;
+        return `<details class="finding sev-${x.severity}"${x.severity === "error" ? " open" : ""}>
+          <summary><span class="badge">${x.severity}${n > 1 ? " x" + n : ""}</span>
+            <span><span class="f-title">${esc(g.title)}</span><div class="f-effect">${esc(g.effect)}</div></span></summary>
+          <div class="f-body">
+            <h5>What it means</h5><p>${esc(g.meaning)}</p>
+            <h5>Affected</h5>${li(x.items)}
+            <h5>Likely causes</h5>${li(g.causes)}
+            <h5>Next steps</h5><ol>${g.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+            <div class="f-contact"><b>Who to contact:</b> ${esc(g.contact)}</div>
+          </div></details>`;
+      });
+      html = cards.length ? cards.join("") : `<p>No errors or warnings.</p>`;
     } else if (activeTab === "forecast") {
       const f = r.forecast, dim = r.plan.account.budget_days || 30;
       const rows = f.rows.map(([p, n, b, cpa, , live]) =>

@@ -35,6 +35,14 @@ Blocked plans write only `launch_summary.md` and exit with code 1. Warnings neve
 Add your own: copy a plan into `plans/scenarios/`, add an entry (label, note, expected error and warning counts) to
 `plans/scenarios/scenarios.yaml`, then run `python scripts/make_plans_js.py` and `pytest -q`. That rebuilds the front end's plan picker in `docs/` and `frontend/`.
 
+## Warnings and errors come with next steps
+Every finding the agent raises is explained, not just listed. Each one shows what it means, its effect on the launch (blocked, or built PAUSED),
+likely causes, numbered next steps and which team to contact. Findings of the same kind are grouped, so three ads with missing creative appear as one card with three affected items.
+You see it in the app's Validation tab and in the `What to do next` section of `launch_summary.md`.
+
+The guidance lives in one file, [`guidance/findings.yaml`](guidance/findings.yaml), used by both `build.py` and the app. Team names in it are examples; rename them to match your agency.
+After editing it run `python scripts/make_plans_js.py` and `pytest -q`. A test fails if any finding the agent can raise has no specific guidance.
+
 ## Reuse for the next launch (5 steps)
 1. `cp plans/2026-12_rebuild.yaml plans/2027-01_scale.yaml`
 2. Edit `launch_month`, budgets, `assumed_cpa` (use last month's PostHog-basis CPA, not platform CPA), ads, keywords.

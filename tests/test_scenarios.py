@@ -110,6 +110,8 @@ def test_front_end_plan_picker_is_in_sync_with_the_plans():
     assert (ROOT / "docs/approved_plan.js").read_text() == expected, "run: python scripts/make_plans_js.py"
     assert (ROOT / "frontend/approved_plan.js").read_text() == expected
     for folder in ("docs", "frontend"):
+        assert (ROOT / folder / "guidance.js").read_text() == make_plans_js.guidance_js(), "run: python scripts/make_plans_js.py"
+    for folder in ("docs", "frontend"):
         html = (ROOT / folder / "index.html").read_text()
         assert html == make_plans_js.stamped_index(folder, expected), f"{folder}/index.html script versions are stale: run python scripts/make_plans_js.py"
     for f in ("index.html", "core.js"):
